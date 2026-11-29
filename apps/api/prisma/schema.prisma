@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  nickname         String
+  avatarUrl        String?
+  bio              String   @default("")
+  vipTier          String   @default("free")
+  reputationPoints Int      @default(0)
+  level            Int      @default(1)
+  credits          Int      @default(1000)
+  equippedCharm    String?
+  equippedFrame    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  ownedChannels  Channel[]       @relation("ChannelOwner")
+  memberships    ChannelMember[]
+  messages       Message[]
+  following      Follow[]        @relation("FollowSource")
+  followers      Follow[]        @relation("FollowTarget")
+  contactEntries Contact[]       @relation("ContactOwner")
+  contactOf      Contact[]       @relation("ContactTarget")
+  giftsSent      Gift[]          @relation("GiftSender")
+  giftsReceived  Gift[]          @relation("GiftReceiver")
+  items          UserItem[]
+  hostedEvents   Event[]         @relation("EventHost")
+}
+
+model Channel {
+  id               String   @id @default(cuid())
+  name             String
+  description      String   @default("")
+  ownerId          String
+  owner            User     @relation("ChannelOwner", fields: [ownerId], references: [id])
+  category         String   @default("other")
+  verificationTier String   @default("none")
+  subscriptionTier String   @default("regular")
+  isVipOnly        Boolean  @default(false)
+  vipLounge        Boolean  @default(false)
+  stageEnabled     Boolean  @default(true)
+  broadcasterCount Int      @default(0)
+  consumerCount    Int      @default(0)
+  cover            String   @default("aurora")
+  tags             String   @default("")
+  language         String   @default("en")
+  pinnedMessage    String?
+  rules            String   @default("")
+  createdAt        DateTime @default(now())
+
+  members  ChannelMember[]
+  messages Message[]
+  gifts    Gift[]
+  events   Event[]
+}
+
+model ChannelMember {
+  id               String   @id @default(cuid())
+  channelId        String
+  channel          Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role             String   @default("member")
+  micQueuePosition Int?
+  joinedAt         DateTime @default(now())
+
+  @@unique([channelId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id])
+  type      String   @default("text")
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([channelId, createdAt])
+}
+
+model Mission {
+  id          String   @id @default(cuid())
+  categoryId  String
+  title       String
+  description String
+  reward      Int      @default(0)
+  target      Int      @default(1)
+  metric      String   @default("messages")
+  icon        String   @default("🎯")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  claims      MissionClaim[]
+}
+
+model MissionClaim {
+  id        String   @id @default(cuid())
+  userId    String
+  missionId String
+  mission   Mission  @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  claimedAt DateTime @default(now())
+
+  @@unique([userId, missionId])
+  @@index([userId, claimedAt])
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String   @default("")
+  icon                String   @default("✨")
+  imageUrl            String?
+  priceCredits        Int
+  reputationLevelGate Int      @default(0)
+  rarity              String   @default("common")
+  kind                String   @default("cosmetic")
+  sortOrder           Int      @default(0)
+  createdAt           DateTime @default(now())
+}
+
+model CreditPackage {
+  id        String  @id @default(cuid())
+  credits   Int
+  priceUsd  Float
+  repBonus  Int     @default(0)
+  webOnly   Boolean @default(false)
+  label     String  @default("")
+  badge     String?
+  sortOrder Int     @default(0)
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  follower    User     @relation("FollowSource", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String
+  following   User     @relation("FollowTarget", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followingId, createdAt])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   User     @relation("ContactTarget", fields: [contactId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, contactId])
+}
+
+model Gift {
+  id        String   @id @default(cuid())
+  fromId    String
+  from      User     @relation("GiftSender", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      String
+  to        User     @relation("GiftReceiver", fields: [toId], references: [id], onDelete: Cascade)
+  channelId String?
+  channel   Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  charmId   String
+  amount    Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([channelId, createdAt])
+  @@index([toId, createdAt])
+  @@index([fromId, createdAt])
+}
+
+model UserItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId    String
+  kind      String   @default("cosmetic")
+  name      String
+  icon      String   @default("✨")
+  equipped  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, itemId])
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  category    String   @default("other")
+  cover       String   @default("aurora")
+  hostId      String
+  host        User     @relation("EventHost", fields: [hostId], references: [id])
+  channelId   String?
+  channel     Channel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  startsAt    DateTime
+  endsAt      DateTime?
+  isLive      Boolean  @default(false)
+  attendees   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
