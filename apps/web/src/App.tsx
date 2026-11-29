@@ -94,7 +94,6 @@ export default function App() {
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/charms" element={<Charms />} />
           <Route path="/stars" element={<StarGifts />} />
-          <Route path="/wolfstars" element={<Navigate to="/stars" replace />} />
           <Route path="/vip" element={<Vip />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/profile" element={<Profile />} />
@@ -107,3 +106,4 @@ export default function App() {
     </div>
   );
 }
+
